@@ -2,21 +2,47 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = 3456;
-const HOME = process.env.HOME || '/Users/ivo';
+const PORT = process.env.PORT || 3456;
+const HOME = process.env.HOME || require('os').homedir();
 const CONFIG_PATH = path.join(HOME, '.claude-manager-config.json');
 
-// Default tracked folders (absolute paths)
-const DEFAULT_FOLDERS = [
-  path.join(HOME, 'Repo/prediction-game'),
-  path.join(HOME, 'Repo/HERth'),
-  path.join(HOME, 'Documents/GitHub/prediction-game'),
-];
+// Discover project folders by scanning for directories that contain CLAUDE.md or .claude/
+function discoverFolders() {
+  const found = [];
+  const searchPaths = [
+    path.join(HOME, 'Repo'),
+    path.join(HOME, 'Projects'),
+    path.join(HOME, 'Documents/GitHub'),
+    path.join(HOME, 'Developer'),
+    path.join(HOME, 'Code'),
+    path.join(HOME, 'src'),
+  ];
+  for (const base of searchPaths) {
+    try {
+      if (!fs.existsSync(base) || !fs.statSync(base).isDirectory()) continue;
+      const entries = fs.readdirSync(base);
+      for (const entry of entries) {
+        const fullPath = path.join(base, entry);
+        try {
+          if (!fs.statSync(fullPath).isDirectory()) continue;
+          // Include if it has a CLAUDE.md, .claude/ dir, or .git/
+          const hasClaude = fs.existsSync(path.join(fullPath, 'CLAUDE.md'));
+          const hasClaudeDir = fs.existsSync(path.join(fullPath, '.claude'));
+          const hasGit = fs.existsSync(path.join(fullPath, '.git'));
+          if (hasClaude || hasClaudeDir || hasGit) {
+            found.push(fullPath);
+          }
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  return found;
+}
 
 // Build FILES list dynamically from tracked folders
 function getTrackedFolders() {
   const config = loadConfig();
-  return config.folders || DEFAULT_FOLDERS;
+  return config.folders || discoverFolders();
 }
 
 function buildFiles() {
@@ -1444,7 +1470,7 @@ const server = http.createServer((req, res) => {
           return;
         }
         const config = loadConfig();
-        if (!config.folders) config.folders = [...DEFAULT_FOLDERS];
+        if (!config.folders) config.folders = [...discoverFolders()];
         if (!config.folders.includes(folder)) {
           config.folders.push(folder);
           saveConfig(config);
@@ -1471,7 +1497,7 @@ const server = http.createServer((req, res) => {
         if (folder.startsWith('~/')) folder = path.join(HOME, folder.slice(2));
         folder = path.resolve(folder);
         const config = loadConfig();
-        if (!config.folders) config.folders = [...DEFAULT_FOLDERS];
+        if (!config.folders) config.folders = [...discoverFolders()];
         config.folders = config.folders.filter(f => f !== folder);
         saveConfig(config);
         restartWatchers();
