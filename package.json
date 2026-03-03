@@ -1,0 +1,11 @@
+{
+  "name": "claude-manager",
+  "version": "1.0.0",
+  "description": "Visual dashboard for managing Claude Code CLAUDE.md files, skills, and context budget",
+  "main": "claude-manager.js",
+  "scripts": {
+    "start": "node claude-manager.js"
+  },
+  "keywords": ["claude", "claude-code", "context-budget", "skills-manager"],
+  "license": "MIT"
+}
